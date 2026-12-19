@@ -101,6 +101,18 @@ class TestOps extends Test {
 
 	static function getA() return { a:1 };
 
+	#if !(neko || jvm) // Neko negates as 0 - x; the JVM generator writes a constant -0.0 as 0.0
+	function testNegZero() {
+		// the negation of 0.0 is -0.0 (its sign bit set), folded as a constant too
+		var z = 0.0;
+		t(haxe.io.FPHelper.doubleToI64(-z).high < 0);
+		var d:Dynamic = z;
+		t(haxe.io.FPHelper.doubleToI64(-d).high < 0);
+		var i = 0;
+		eq(-i, 0);
+	}
+	#end
+
 	#if target.static
 
 	@:analyzer(ignore)
