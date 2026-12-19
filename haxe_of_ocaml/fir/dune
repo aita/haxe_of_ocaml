@@ -1,0 +1,5 @@
+; Fir, a functional IR, and its translation to HXIR in continuation-passing style (deep recursion)
+(library
+	(name firkit)
+	(flags (:standard -w -9-27-32-50))
+	(libraries hxirkit))

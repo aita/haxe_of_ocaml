@@ -1,0 +1,7 @@
+; HXIR (Haxe IR) in the compiler: loading an HXIR module as typed modules (--hxir), writing the typed
+; user modules as one (--hxir-out). The compiler calls it through HxirHooks, which hxirRegister sets.
+(library
+	(name hxir_haxe)
+	(wrapped false)
+	(flags (:standard -w -3-6-9-23-27-30-32-36-50 -thread -open Haxe))
+	(libraries haxe json))

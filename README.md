@@ -1,103 +1,101 @@
-<p align="center">
-  <a href="https://haxe.org/" title="haxe.org"><img src="extra/images/Readme.png" /></a>
-</p>
+# haxe_of_ocaml: an OCaml compiler built on Haxe
 
-<p align="center">
-	<a href="https://github.com/HaxeFoundation/haxe/actions"><img src="https://github.com/HaxeFoundation/haxe/workflows/CI/badge.svg" alt="GitHub Build Status"></a>
-	<a href="https://saucelabs.com/u/haxe"><img src="https://saucelabs.com/buildstatus/haxe" alt="SauceLabs Test Status"></a>
-	<a href="https://gitter.im/HaxeFoundation/haxe?utm_source=badge&amp;utm_medium=badge&amp;utm_campaign=pr-badge"><img src="https://badges.gitter.im/Join%20Chat.svg" alt="Gitter"></a>
-	<a href="https://discordapp.com/invite/0uEuWH3spjck73Lo"><img src="https://img.shields.io/discord/162395145352904705.svg?logo=discord" alt="Discord"></a>
-</p>
+haxe_of_ocaml compiles OCaml 5.3 programs to the targets of Haxe: JavaScript, Python, the JVM, PHP,
+Lua, C++, HashLink, Neko, and Haxe's own interpreter. It is Haxe's compiler with an OCaml
+frontend linked in: the OCaml compiler's own front end (`compiler-libs`) parses and types the
+program and turns it into Lambda; haxe_of_ocaml turns Lambda into HXIR, Haxe's intermediate
+representation, and Haxe's backends do the rest.
 
-#
+```
+make haxe_of_ocaml                                   # builds ./haxe_of_ocaml.exe
+./haxe_of_ocaml.exe prog.ml --interp                 # run it in Haxe's interpreter
+./haxe_of_ocaml.exe prog.ml --js prog.js             # node prog.js
+./haxe_of_ocaml.exe prog.ml --python prog.py         # python3 prog.py
+./haxe_of_ocaml.exe prog.ml --jvm prog.jar           # java -jar prog.jar (needs the hxjava haxelib)
+./haxe_of_ocaml.exe prog.ml --php out                # php out/index.php
+./haxe_of_ocaml.exe prog.ml --lua prog.lua           # lua5.4 prog.lua (with the Lua libraries of Haxe's Lua target)
+./haxe_of_ocaml.exe prog.ml --cpp out                # out/Prog (needs the hxcpp haxelib)
+./haxe_of_ocaml.exe prog.ml --hl prog.hl             # hl prog.hl
+./haxe_of_ocaml.exe prog.ml --neko prog.n            # neko prog.n
+```
 
-Haxe is an open source toolkit that allows you to easily build cross-platform tools and applications that target many mainstream platforms. The Haxe toolkit includes:
+Any other Haxe option works as usual (`-D`, `--dce`, ...). The runtime, in Haxe, is compiled for the
+target in hand from `haxe_of_ocaml/runtime/`, next to the binary; `HAXE_OF_OCAML_RUNTIME` names another place.
 
- * **The Haxe programming language**, a modern, high-level, strictly-typed programming language
- * **The Haxe cross-compiler**, a state-of-the-art, lightning-speed compiler for many targets
- * **The Haxe standard library**, a complete, cross-platform library of common functionality
+## What works
 
-Haxe allows you to compile for the following targets:
+All of the language, since the front end is OCaml's own, and the standard library, compiled from its
+sources as the program needs it:
 
- * JavaScript
- * C++
- * JVM
- * Lua
- * PHP 7
- * Python 3
- * [HashLink](https://hashlink.haxe.org/)
- * [NekoVM](https://nekovm.org/)
- * Flash (SWF Bytecode)
- * And its own [interpreter](https://haxe.org/blog/eval/)
+- Recursion as deep as memory allows, whatever the target's stack (below).
+- Exceptions, and effects: deep and shallow handlers, one-shot continuations.
+- The C primitives the standard library uses, written in Haxe (`haxe_of_ocaml/runtime/ocamlrt/Prims.hx`): files
+  (Node's `fs` on JS, `sys` elsewhere), Marshal in OCaml's format, Bigarray, Digest (MD5,
+  BLAKE2b), the ocamllex and ocamlyacc engines, Random's LXM, `Float.fma`.
 
-You can try Haxe directly from your browser at [try.haxe.org](https://try.haxe.org)!
+What has no counterpart is stubbed or missing:
 
-For more information about Haxe, head to the [official Haxe website](https://haxe.org).
+- `int` is 63 bits, as in native OCaml, on Python, PHP, Lua, JVM, C++ and HashLink; on JS, Neko
+  and the interpreter, which have no 64-bit integer, it is 32 bits, as in js_of_ocaml
+  (`Sys.int_size` tells). The runtime's type for it is `firrt.OInt`: Haxe's `Int` where that is
+  64 bits or the int 32, `haxe.Int64` (a native 64-bit integer) on JVM, C++ and HashLink, where an
+  `int64` is then boxed. `nativeint` is 32 bits everywhere.
+- The GC collects nothing weak (weak pointers stay set) and its statistics are zeros.
+- There is one domain and no threads.
+- Marshal cannot write closures.
+- On JS an integral float reads as an int, so Marshal and `Hashtbl.hash` see `1.0` as `1`. On C++
+  an integral float between -1 and 255 does (hxcpp boxes it as an int), and `-0.` is `0.`.
+- PHP frees deeply nested data recursively: run it with an unlimited stack (`ulimit -s unlimited`).
+
+## Layout
+
+This repository is a fork of [Haxe](https://github.com/HaxeFoundation/haxe). Most of it is Haxe as
+it is: what haxe_of_ocaml adds is in `haxe_of_ocaml/`, and the compiler calls it through
+`src/compiler/hxirHooks.ml`.
+
+| Directory (in `haxe_of_ocaml/`) | |
+| --- | --- |
+| `frontend/` | `ocaml2hxir.ml`: Lambda to Fir; `register.ml`: registers the `.ml` frontend with Haxe |
+| `fir/` | Fir, a functional IR, and its translation to HXIR with deep recursion (library `firkit`) |
+| `hxir/` | HXIR in the compiler: loading an HXIR module as typed modules (`--hxir`), writing typed modules as one (`--hxir-out`) |
+| `hxirkit/` | building HXIR modules (no dependency on the compiler) |
+| `runtime/` | the runtime in Haxe: `hxir/` for HXIR's, `firrt/` for Fir's trampoline, `ocamlrt/` for the primitives and effects |
+| `bin/` | the binary: Haxe's own driver with the frontend linked in |
+| `tests/` | differential tests against `ocamlopt` |
+
+The compiler finds the frontend through `HxirLoader.frontends` (`hxir/hxirLoader.ml`): a `.ml`
+file on the command line is read by it, and the runtime is added to the class path. compiler-libs has modules of
+the same names as Haxe's (Lexer, Parser, Path, ...), which is why Haxe's library is wrapped
+(`src/dune`; its modules are `Haxe.Lexer` etc. outside it).
+
+## Fir
+
+A small untyped functional IR (`haxe_of_ocaml/fir/fir.ml`) close to Lambda: values are uniform (ints, floats,
+strings, `haxe.io.Bytes`, blocks as `Array<Dynamic>` with the tag first, closures). `haxe_of_ocaml/fir/firGen.ml`
+turns it into an HXIR module where the stack is never deeper than a bound:
+
+- An expression without calls becomes a plain expression. The rest is in continuation-passing style:
+  each statement returns the next step, and the trampoline (`haxe_of_ocaml/runtime/firrt/Fir.hx`, `Fir.run`) takes
+  the steps in turn. Calls count the stack's depth, and past a limit go back to the trampoline.
+- A try pushes its handler on the runtime's stack; an exception goes up to the trampoline, which
+  gives it to the handler on top.
+- Performing an effect (`haxe_of_ocaml/runtime/ocamlrt/Effects.hx`) takes the continuation and the handlers pushed
+  since its handler began; resuming puts them back.
+- The top level runs once: its variables are globals and its continuations static functions.
+
+## Tests
+
+`haxe_of_ocaml/tests/run.sh` compiles each test with `ocamlopt` and with haxe_of_ocaml, and compares their output
+and exit status; `deep.ml` recurses a million calls deep.
+
+```
+TARGETS="interp js python jvm php lua neko hl cpp" haxe_of_ocaml/tests/run.sh
+```
 
 ## License
 
-The Haxe project has several licenses, covering different parts of the projects.
+haxe_of_ocaml is built from Haxe and links OCaml's `compiler-libs`; the parts from Haxe keep Haxe's
+licenses: the compiler is under the GNU General Public License version 2 or any later version, the
+standard library under the MIT license. See [LICENSE](LICENSE).
 
- * The Haxe compiler is released under the GNU General Public License version 2 or any later version.
- * The Haxe standard library is released under the MIT license.
- * The Neko virtual machine is released under the MIT license. Its bundled runtime libraries (ndll) and tools are released under open source licenses as described in https://github.com/HaxeFoundation/neko/blob/master/LICENSE
-
-For the complete Haxe licenses, please see https://haxe.org/foundation/open-source.html or [./LICENSE](./LICENSE).
-
-## Installing Haxe
-
-The latest stable release is available at [https://haxe.org/download/](https://haxe.org/download/). Pre-built binaries are available for your platform:
-
- * **[Windows installer](https://haxe.org/download/file/latest/haxe-latest-win.exe/)**
- * **[Windows binaries](https://haxe.org/download/file/latest/haxe-latest-win.zip/)**
- * **[OSX installer](https://haxe.org/download/file/latest/haxe-latest-osx-installer.pkg/)**
- * **[OSX binaries](https://haxe.org/download/file/latest/haxe-latest-osx.tar.gz/)**
- * **[Linux Software Packages](https://haxe.org/download/linux/)**
- * **[Linux 32-bit binaries](https://haxe.org/download/file/latest/haxe-latest-linux32.tar.gz/)**
- * **[Linux 64-bit binaries](https://haxe.org/download/file/latest/haxe-latest-linux64.tar.gz/)**
-
-Automated development builds are available from [build.haxe.org](http://build.haxe.org).
-
-## Building from source
-
-See [extra/BUILDING.md](extra/BUILDING.md).
-
-## Using Haxe
-
-For information on using Haxe, consult the [Haxe documentation](https://haxe.org/documentation/):
-
- * [Haxe Introduction](https://haxe.org/documentation/introduction/), an introduction to the Haxe toolkit
- * [The Haxe Manual](https://haxe.org/manual/), the reference manual for the Haxe language
- * [Haxe Code Cookbook](https://code.haxe.org), code snippets / learning resource
- * [Haxe API](https://api.haxe.org), documentation for the Haxe standard and native APIs
- * [Haxelib](https://lib.haxe.org), Haxelib is the package manager for the Haxe Toolkit.
-
-## Community
-
-You can get help and talk with fellow Haxers from around the world via:
-
- * [Haxe Community Forum](http://community.haxe.org)
- * [Haxe on Stack Overflow](https://stackoverflow.com/questions/tagged/haxe)
- * [Haxe Gitter chatroom](https://gitter.im/HaxeFoundation/haxe/)
- * [Haxe Discord server](https://discordapp.com/invite/0uEuWH3spjck73Lo)
-
-:+1: Get notified of the latest Haxe news, don't forget to read the [Haxe roundups](https://haxe.io/).
-
-## Version compatibility
-
-Haxe            | Neko  | SWF   | Python | HL   | PHP  | Lua |
---------------- | ----- | ----- | ------ | ---- | ---- | --- |
-2.*             | 1.*   | 8-10  | -      | -    | -    | -   |
-3.0.0           | 2.0.0 |       | -      | -    | 5.1+ | -   |
-3.2.0           |       | 12-14 | 3.2+   | -    |      | -   |
-3.3.0           | 2.1.0 | 21    |        | -    |      | 5.1, 5.2, 5.3, LuaJIT 2.0, 2.1 |
-3.4.0           |       |       |        | 1.1  | 5.4+ and 7.0+ (with `-D php7`) |     |
-4.0.0           | 2.3.0 |       |        | 1.11 | 7.0+ |     |
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines on filing issues.
-
-For running and writing tests, see [tests/unit/README.md](tests/unit/README.md).
-
-Thank you!
+For Haxe itself, see [haxe.org](https://haxe.org) and [extra/BUILDING.md](extra/BUILDING.md).

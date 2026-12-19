@@ -1,0 +1,10 @@
+; haxe_of_ocaml: Haxe's own driver (haxe.ml, unchanged) with the OCaml frontend linked in; the
+; frontend registers itself when the program starts (-linkall).
+(copy_files# ../../src/compiler/haxe.ml)
+
+(executable
+	(name haxe)
+	(modules haxe)
+	(flags (:standard -w -3-6-9-23-27-30-32-36-50 -thread -open Haxe))
+	(libraries haxe haxe_of_ocaml)
+	(link_flags (-linkall (:include ../../src/libs.sexp))))

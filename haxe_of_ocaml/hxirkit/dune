@@ -1,0 +1,4 @@
+; Building HXIR modules from OCaml: no dependency on the compiler
+(library
+	(name hxirkit)
+	(libraries json))

@@ -1,0 +1,7 @@
+; OCaml to HXIR: compiler-libs is linked into the compiler (Haxe's own library being wrapped, the
+; module names they share do not clash)
+(library
+	(name haxe_of_ocaml)
+	(modules ocaml2hxir register)
+	(flags (:standard -w -9-27-32-50))
+	(libraries compiler-libs.bytecomp firkit hxirkit hxir_haxe str haxe))

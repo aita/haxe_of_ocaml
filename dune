@@ -1,2 +1,2 @@
-(dirs src libs)
+(dirs src libs haxe_of_ocaml)
 (data_only_dirs src-json)

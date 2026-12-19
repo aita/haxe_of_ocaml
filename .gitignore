@@ -27,6 +27,7 @@
 
 /src/version.ml
 /haxe
+/haxe_of_ocaml.exe
 /haxelib*
 /haxedoc*
 /lib

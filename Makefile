@@ -69,6 +69,11 @@ haxe:
 	dune build --profile release src/haxe.exe
 	cp -f _build/default/src/haxe.exe ./"$(HAXE_OUTPUT)"
 
+# haxe_of_ocaml: the compiler with the OCaml frontend (haxe_of_ocaml/) linked in
+haxe_of_ocaml:
+	dune build --profile release haxe_of_ocaml/bin/haxe.exe
+	cp -f _build/default/haxe_of_ocaml/bin/haxe.exe ./haxe_of_ocaml.exe
+
 plugin: haxe
 	$(DUNE_COMMAND) build --profile release plugins/$(PLUGIN)/$(PLUGIN).cmxs
 	mkdir -p plugins/$(PLUGIN)/cmxs/$(SYSTEM_NAME)
@@ -256,7 +261,7 @@ FORCE:
 .ml.cmo:
 	$(CC_CMD)
 
-.PHONY: haxe haxelib
+.PHONY: haxe_of_ocaml haxe haxelib
 
 # our "all:" target doens't work in parallel mode
 .NOTPARALLEL:
