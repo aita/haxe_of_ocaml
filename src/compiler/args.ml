@@ -53,6 +53,8 @@ let basic_args_descriptions = [
 	("Target",          ["--run"],              [],                   Arg.Unit ignore, "<module> [args...]","interpret a Haxe module with command line arguments");
 	("Compilation",     ["-p";"--class-path"],  ["-cp"],              Arg.Unit ignore, "<path>",            "add a directory to find source files");
 	("Compilation",     ["--hxb-lib"],          ["-hxb-lib"],         Arg.Unit ignore, "<path>",            "add a hxb library");
+	("Compilation",     ["--hxir"],             [],                   Arg.Unit ignore, "<file>",            "add an HXIR (Haxe IR) module");
+	("Compilation",     ["--hxir-out"],         [],                   Arg.Unit ignore, "<file>",            "write the typed user modules as one HXIR module");
 	("Compilation",     ["-m";"--main"],        ["-main"],            Arg.Unit ignore, "<class>",           "select startup class");
 	("Compilation",     ["-L";"--library"],     ["-lib"],             Arg.Unit ignore, "<name[:ver]>",      "use a haxelib library");
 	("Compilation",     ["-D";"--define"],      [],                   Arg.Unit ignore, "<var[=value]>",     "define a conditional compilation flag");
@@ -169,6 +171,10 @@ let parse_args args =
 			add (AddLibClassPath (path,Some name)); loop rest
 		| ("--hxb-lib" | "-hxb-lib") :: file :: rest ->
 			add (AddHxbLib file); loop rest
+		| "--hxir" :: file :: rest ->
+			add (AddHxir file); loop rest
+		| "--hxir-out" :: file :: rest ->
+			add (SetHxirOut file); loop rest
 		| ("--main" | "-m" | "-main") :: cl :: rest ->
 			let cpath = Path.parse_type_path cl in
 			add (SetMain cpath); loop rest
@@ -253,6 +259,9 @@ let parse_args args =
 			add HaxelibGlobal; loop rest
 		| "-w" :: s :: rest ->
 			add (AddWarning s); loop rest
+		| arg :: rest when (match !HxirHooks.hooks with Some h -> h.is_source arg | None -> false) ->
+			(* a source file of a frontend linked into the compiler, as with --hxir *)
+			add (AddHxir arg); loop rest
 		| arg :: rest ->
 			(match List.rev (ExtString.String.nsplit arg ".") with
 			| "hxml" :: _ :: _ ->
@@ -290,6 +299,8 @@ let process_args (com : Common.context) =
 		jvm_flag = false;
 		swf_version = false;
 		hxb_libs = [];
+		hxir_files = [];
+		hxir_out = None;
 		native_libs = [];
 		raise_usage = (fun () -> ());
 		display_arg = None;
@@ -322,6 +333,15 @@ let process_args (com : Common.context) =
 			com.class_paths#add (new ClassPath.directory_class_path (Path.add_trailing_slash path) (Lib name))
 		| AddHxbLib file ->
 			actx.hxb_libs <- create_native_lib file false HxbLib :: actx.hxb_libs
+		| AddHxir file ->
+			actx.hxir_files <- file :: actx.hxir_files;
+			actx.force_typing <- true;
+			List.iter (fun path ->
+				com.class_paths#add (new ClassPath.directory_class_path (Path.add_trailing_slash path) (Lib None))
+			) ((HxirHooks.get ()).class_paths file)
+		| SetHxirOut file ->
+			ignore (HxirHooks.get ());
+			actx.hxir_out <- Some file
 		| SetMain cpath ->
 			if com.main.main_path <> None then raise (Arg.Bad "Multiple --main classes specified");
 			com.main.main_path <- Some cpath;
@@ -492,6 +512,8 @@ let to_raw_args (parsed_args : parsed_arg list) =
 		| AddLibClassPath (path,None) -> ["-libcp"; path]
 		| AddLibClassPath (path,Some name) -> ["-libcp-of"; name; path]
 		| AddHxbLib file -> ["--hxb-lib"; file]
+		| AddHxir file -> ["--hxir"; file]
+		| SetHxirOut file -> ["--hxir-out"; file]
 		| SetMain p -> ["--main"; s_path p]
 		| AddLib name -> ["-lib"; name]
 		| HaxelibGlobal -> ["--haxelib-global"]

@@ -293,6 +293,8 @@ let do_type com mctx actx display_file_dot_path =
 		com.callbacks#run com.error_ext com.callbacks#get_after_init_macros;
 		run_or_diagnose com (fun () ->
 			if com.display.dms_kind <> DMNone then DisplayTexpr.check_display_file tctx cs;
+			(* HXIR modules are registered before any class is loaded, so -main can name one *)
+			List.iter (fun file -> (HxirHooks.get ()).load tctx file) (List.rev actx.hxir_files);
 			List.iter (fun cpath ->
 				ignore(tctx.Typecore.g.Typecore.do_load_module tctx cpath null_pos);
 				Typecore.flush_pass tctx.g PBuildClass "actx.classes"
@@ -371,6 +373,11 @@ let compile com actx sctx =
 		if DisplayProcessing.handle_display_after_typing com tctx display_file_dot_path then raise CompilerMessage.Abort;
 		let ectx = ExceptionInit.create_exception_context tctx in
 		finalize_typing com tctx;
+		(* before the filters: the typed AST is still close to the source *)
+		Option.may (fun file -> run_or_diagnose com (fun () -> (HxirHooks.get ()).write com file)) actx.hxir_out;
+		(match !HxirHooks.hooks, (try Some (Common.external_defined_value com "hxir-coverage") with Not_found -> None) with
+		| Some h, Some file -> h.coverage com file
+		| _ -> ());
 		Dump.maybe_generate_dump com AfterTyping;
 		let is_compilation = is_compilation com in
 		com.callbacks#add_after_save (fun () ->

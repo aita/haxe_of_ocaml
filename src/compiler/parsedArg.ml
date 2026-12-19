@@ -32,6 +32,8 @@ and parsed_arg =
 	| AddClassPath of string
 	| AddLibClassPath of string * string option
 	| AddHxbLib of string
+	| AddHxir of string
+	| SetHxirOut of string
 	| SetMain of path
 	| AddLib of string
 	| HaxelibGlobal
@@ -97,6 +99,8 @@ type arg_context = {
 	mutable jvm_flag : bool;
 	mutable swf_version : bool;
 	mutable hxb_libs : native_lib_arg list;
+	mutable hxir_files : string list;
+	mutable hxir_out : string option;
 	mutable native_libs : native_lib_arg list;
 	mutable raise_usage : unit -> unit;
 	mutable display_arg : string option;
