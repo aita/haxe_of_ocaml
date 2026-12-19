@@ -9,5 +9,6 @@
 
 (library
 	(name example)
+	(flags (:standard -open Haxe))
 	(libraries haxe)
 )

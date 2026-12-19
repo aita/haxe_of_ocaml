@@ -31,7 +31,8 @@
 		((pps sedlex.ppx) json lexer)
 		((pps ppx_parser) grammar)
 	))
-	(wrapped false)
+	; wrapped: its modules are Haxe.Lexer etc. outside the library, so that a program can link it
+	; with libraries that have modules of the same names (compiler-libs: Lexer, Parser, Path, ...)
 )
 
 (executable
@@ -52,6 +53,7 @@
 	(package haxe)
 	(libraries haxe)
 	(modules haxe)
+	(flags (:standard -open Haxe))
 	(link_flags (:include libs.sexp))
 	; Uncomment to enable bytecode output for ocamldebug support
 	; (modes byte)
