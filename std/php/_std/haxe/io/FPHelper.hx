@@ -44,8 +44,9 @@ class FPHelper {
 	public static function doubleToI64(v:Float):Int64 {
 		var a = Global.unpack(isLittleEndian ? 'V2' : 'N2', Global.pack('d', v));
 		var i64 = i64tmp;
-		@:privateAccess i64.set_low(a[isLittleEndian ? 1 : 2]);
-		@:privateAccess i64.set_high(a[isLittleEndian ? 2 : 1]);
+		// unpack gives the halves unsigned: Int32 is signed
+		@:privateAccess i64.set_low(Int32.clamp(a[isLittleEndian ? 1 : 2]));
+		@:privateAccess i64.set_high(Int32.clamp(a[isLittleEndian ? 2 : 1]));
 
 		return i64;
 	}
